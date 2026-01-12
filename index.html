@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wealth Projector | Interactive Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #1e293b; /* Slate 800 */
+            --secondary: #475569; /* Slate 600 */
+            --accent: #2563eb; /* Royal Blue */
+            --accent-light: #eff6ff;
+            --bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --border: #cbd5e1;
+            --success: #10b981;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--primary);
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        header h1 { font-size: 2rem; margin-bottom: 0.5rem; color: var(--accent); }
+        header p { color: var(--secondary); }
+
+        /* GRID LAYOUT */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        /* CARD STYLES */
+        .card {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        /* INPUTS */
+        .input-group { margin-bottom: 1.5rem; }
+        label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
+        
+        input[type="number"] {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="number"]:focus { border-color: var(--accent); }
+
+        input[type="range"] {
+            width: 100%;
+            margin-top: 0.5rem;
+            cursor: pointer;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--accent-light);
+            padding: 1rem;
+            border-radius: 6px;
+            border: 1px solid #bfdbfe;
+        }
+
+        /* METRICS */
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .metric-box {
+            background: #f8fafc;
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .metric-label { font-size: 0.8rem; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-value { font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-top: 0.25rem; }
+        .metric-value.highlight { color: var(--accent); }
+
+        /* TABLE */
+        .table-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th { background: #f1f5f9; position: sticky; top: 0; padding: 1rem; text-align: left; font-size: 0.8rem; color: var(--secondary); }
+        td { padding: 0.75rem 1rem; border-bottom: 1px solid #e2e8f0; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .metrics-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Wealth Projector</h1>
+            <p>Compound Interest Calculator with Inflation Adjustment</p>
+        </header>
+
+        <div class="dashboard-grid">
+            <div class="card">
+                <div class="input-group">
+                    <label>Initial Investment (£)</label>
+                    <input type="number" id="initial" value="10000">
+                </div>
+                
+                <div class="input-group">
+                    <label>Monthly Contribution (£)</label>
+                    <input type="number" id="monthly" value="500">
+                </div>
+
+                <div class="input-group">
+                    <label>Annual Return (%) <span id="rateVal" style="color:var(--accent)">7%</span></label>
+                    <input type="range" id="rate" min="1" max="15" step="0.5" value="7">
+                </div>
+
+                <div class="input-group">
+                    <label>Time Horizon (Years) <span id="yearsVal" style="color:var(--accent)">20</span></label>
+                    <input type="range" id="years" min="1" max="50" step="1" value="20">
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="inflation">
+                    <label for="inflation" style="margin:0; cursor:pointer;">Adjust for Inflation (2.5%)</label>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="metrics-row">
+                    <div class="metric-box">
+                        <div class="metric-label">Total Invested</div>
+                        <div class="metric-value" id="totalInvested">£0</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Interest Earned</div>
+                        <div class="metric-value" id="totalInterest" style="color: var(--success)">£0</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Final Value</div>
+                        <div class="metric-value highlight" id="finalValue">£0</div>
+                    </div>
+                </div>
+
+                <div style="height: 300px;">
+                    <canvas id="growthChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Yearly Breakdown</h3>
+            <div class="table-container">
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th>Year</th>
+                            <th>Deposited</th>
+                            <th>Interest</th>
+                            <th>Total Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+<div style="text-align: center; margin-top: 3rem; color: var(--secondary); font-size: 0.85rem;">
+            Designed & Developed by <strong>Zachary Whelan</strong> &copy; 2026
+        </div>
+
+    </div>
+
+    <script>
+        // Select Elements
+        const inputs = {
+            initial: document.getElementById('initial'),
+            monthly: document.getElementById('monthly'),
+            rate: document.getElementById('rate'),
+            years: document.getElementById('years'),
+            inflation: document.getElementById('inflation')
+        };
+
+        const displays = {
+            rate: document.getElementById('rateVal'),
+            years: document.getElementById('yearsVal'),
+            invested: document.getElementById('totalInvested'),
+            interest: document.getElementById('totalInterest'),
+            final: document.getElementById('finalValue'),
+            tableBody: document.querySelector('#dataTable tbody')
+        };
+
+        let myChart; // Holds the Chart instance
+
+        // Format Currency
+        const formatMoney = (num) => {
+            return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(num);
+        };
+
+        // Main Calculation Function
+        function calculate() {
+            // Get Values
+            const initial = parseFloat(inputs.initial.value) || 0;
+            const monthly = parseFloat(inputs.monthly.value) || 0;
+            let rate = parseFloat(inputs.rate.value);
+            const years = parseInt(inputs.years.value);
+            const adjustInflation = inputs.inflation.checked;
+
+            // Update UI Labels
+            displays.rate.innerText = rate + "%";
+            displays.years.innerText = years;
+
+            // Adjust rate for inflation if checked (Simple adjustment: Rate - 2.5%)
+            if (adjustInflation) {
+                rate = Math.max(0, rate - 2.5);
+            }
+
+            let balance = initial;
+            let totalInvested = initial;
+            
+            // Arrays for Chart
+            const labels = [];
+            const dataPrincipal = [];
+            const dataInterest = [];
+
+            // Reset Table
+            displays.tableBody.innerHTML = '';
+
+            // Loop through years
+            for(let i = 1; i <= years; i++) {
+                // Add monthly contributions with monthly compounding
+                for(let m = 0; m < 12; m++) {
+                    balance += monthly;
+                    balance *= (1 + (rate / 100) / 12);
+                    totalInvested += monthly;
+                }
+
+                const interest = balance - totalInvested;
+
+                // Push data to Chart arrays
+                labels.push(`Year ${i}`);
+                dataPrincipal.push(totalInvested);
+                dataInterest.push(interest);
+
+                // Add Row to Table
+                const row = `
+                    <tr>
+                        <td>${i}</td>
+                        <td>${formatMoney(totalInvested)}</td>
+                        <td>${formatMoney(interest)}</td>
+                        <td><strong>${formatMoney(balance)}</strong></td>
+                    </tr>
+                `;
+                displays.tableBody.insertAdjacentHTML('beforeend', row);
+            }
+
+            // Update Top Metrics
+            displays.invested.innerText = formatMoney(totalInvested);
+            displays.interest.innerText = formatMoney(balance - totalInvested);
+            displays.final.innerText = formatMoney(balance);
+
+            // Update Chart
+            updateChart(labels, dataPrincipal, dataInterest);
+        }
+
+        // Chart.js Setup
+        function updateChart(labels, principal, interest) {
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            
+            if(myChart) myChart.destroy(); // Destroy old chart before creating new one
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Interest Earned',
+                            data: interest,
+                            borderColor: '#2563eb', // Blue
+                            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Principal Invested',
+                            data: principal,
+                            borderColor: '#475569', // Slate
+                            backgroundColor: 'rgba(71, 85, 105, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        y: { 
+                            ticks: { callback: function(value) { return '£' + value/1000 + 'k'; } } 
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + formatMoney(context.raw);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Event Listeners (Run calculation when inputs change)
+        Object.values(inputs).forEach(input => {
+            input.addEventListener('input', calculate);
+        });
+
+        // Initialize on load
+        calculate();
+    </script>
+</body>
+</html>
